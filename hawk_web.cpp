@@ -7,6 +7,7 @@
 #include "hawk_config.h"
 #include "hawk_net.h"
 #include "hawk_rails.h"
+#include "hawk_reset.h"
 #include "hawk_throttle.h"
 #include "hawk_presets.h"
 
@@ -129,6 +130,20 @@ static String throttleJson() {
   return out;
 }
 
+// PC reset sense (RESET# on GPIO3). Part of every telemetry push, so the
+// dashboard's indicator and its "back to full speed" notice need no extra event.
+static void fillResetSense(JsonObject o) {
+  const ResetSenseState r = resetSenseGet();
+  o["fitted"]   = r.fitted;
+  o["asserted"] = r.asserted;
+  o["heldMs"]   = r.heldMs;
+  o["count"]    = r.count;
+  if (r.agoMs == UINT32_MAX) o["agoMs"] = nullptr; else o["agoMs"] = r.agoMs;
+  o["restored"] = r.lastRestored;
+  o["autoFull"] = r.autoFull;
+  if (r.senseMv < 0) o["senseV"] = nullptr; else o["senseV"] = r.senseMv / 1000.0f;
+}
+
 static String telemetryJson() {
   const RailReading r = railsLatest();
   JsonDocument doc;
@@ -138,6 +153,7 @@ static String telemetryJson() {
   doc["rssi"]   = netRssi();
   doc["mem"]    = (unsigned long) ESP.getFreeHeap();
   doc["wifiPs"] = netPowerSaving();
+  fillResetSense(doc["reset"].to<JsonObject>());
   doc["ts"]     = millis();
   String out;
   serializeJson(doc, out);
@@ -477,6 +493,7 @@ static void setupRoutes() {
     hw["rails"]           = railsOk();
     hw["railsCalibrated"] = railsCalibrated();
     hw["storage"]         = littlefsOk;
+    hw["resetSense"]      = resetSenseGet().fitted;
 
     const size_t total = littlefsOk ? LittleFS.totalBytes() : 0;
     const size_t used  = littlefsOk ? LittleFS.usedBytes() : 0;
@@ -638,6 +655,26 @@ static void setupRoutes() {
     sendJson(request, 200, doc);
   }, 32768);
 
+  // ── PC reset sense ───────────────────────────────────────────────────
+  server.on("/api/reset-sense", HTTP_GET, [](AsyncWebServerRequest* request) {
+    JsonDocument doc;
+    fillResetSense(doc.to<JsonObject>());
+    sendJson(request, 200, doc);
+  });
+
+  // body: { "autoFull": bool }  (full speed on PC reset; persisted)
+  onJsonPost("/api/reset-sense", [](AsyncWebServerRequest* request, JsonVariant& json) {
+    if (!json["autoFull"].is<bool>()) {
+      sendStatus(request, 400, "error", "Missing boolean 'autoFull'");
+      return;
+    }
+    resetSenseSetAutoFull(json["autoFull"].as<bool>());
+    JsonDocument doc;
+    doc["status"] = "success";
+    fillResetSense(doc.as<JsonObject>());
+    sendJson(request, 200, doc);
+  });
+
   server.on("/api/telemetry", HTTP_GET, [](AsyncWebServerRequest* request) {
     request->send(200, "application/json", telemetryJson());
   });
@@ -754,6 +791,14 @@ void webTick() {
   }
 
   static uint32_t lastTelemetry = 0;
+  // A PC reset (or any change of the reset sense) goes out right away
+  // instead of with the next regular push.
+  static uint32_t lastResetVersion = 0;
+  const uint32_t rv = resetSenseVersion();
+  if (rv != lastResetVersion) {
+    lastResetVersion = rv;
+    lastTelemetry = now - TELEMETRY_PUSH_MS;
+  }
   if (now - lastTelemetry >= TELEMETRY_PUSH_MS) {
     lastTelemetry = now;
     events.send(telemetryJson().c_str(), "telemetry", now);

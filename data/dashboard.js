@@ -4,7 +4,7 @@
  *
  * dashboard.js - behaviour of the HAWK 370 dashboard (index.html): CPU family /
  * base clock with APPLY, throttle readout and slider, % buttons, user presets,
- * power-rail graphs, device controls, SSE live updates.
+ * power-rail graphs, PC reset indicator, device controls, SSE live updates.
  * index.html holds only the markup and styles; hawk370.js the shared helpers.
  */
 /* ── THROTTLE: CPU FAMILY / BASE MHZ / SPEED SLIDER ─────────────────── */
@@ -759,7 +759,110 @@ function pushTelemetry(data) {
   if (data.rssi !== undefined)    updateWifiBars(data.rssi);
   if (data.mem !== undefined)     $('free_memory').innerText = `${Math.floor(data.mem / 1024)} KB`;
   if (data.wifiPs !== undefined)  updateWifiPsToggle(data.wifiPs);
+  if (data.reset)                 pushResetSense(data.reset);
   lastSSEActivity = Date.now();
+}
+
+/* ── PC RESET (RESET# sense on GPIO3) ────────────────────────────────
+   Comes with every telemetry push (and right away when something changes).
+   The firmware itself puts the throttle back to full speed; the page only
+   shows it: the RESET# pill, a banner under the readout and a toast. */
+let resetCountSeen   = null;   // reset count at the last push; null until the first
+let resetFlashTimer  = null;
+let confirmedResetAuto = null;
+let pendingResetAuto   = null;
+const RESET_NOTICE_MS = 6000;
+
+function fmtAgo(ms) {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s ago`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  return `${Math.round(m / 60)} h ago`;
+}
+
+function pushResetSense(r) {
+  const volts = (typeof r.senseV === 'number') ? ` (${r.senseV.toFixed(2)} V)` : '';
+  let status;
+  if (!r.fitted) {
+    status = `<span class="warn">not fitted</span> — no running CPU seen${volts}`;
+  } else if (r.asserted) {
+    status = r.heldMs > 10000
+      ? `<span class="warn">held in reset for ${Math.round(r.heldMs / 1000)} s</span>${volts} — PC off or wire loose?`
+      : `PC in reset${volts}`;
+  } else {
+    status = `CPU running${volts}`;
+    if (r.count > 0) status += ` · ${r.count} reset${r.count === 1 ? '' : 's'} seen, last ${fmtAgo(r.agoMs)}`;
+  }
+  $('reset-sense-status').innerHTML = status;
+
+  const pill = $('rst-pill');
+  pill.classList.toggle('hidden', !r.fitted);
+  pill.classList.toggle('active', !!r.asserted);
+  $('rst-pill-text').textContent = r.asserted ? 'RESET' : 'RESET#';
+  pill.title = r.count > 0
+    ? `RESET# sense on GPIO3 · ${r.count} PC reset${r.count === 1 ? '' : 's'} seen, last ${fmtAgo(r.agoMs)}`
+    : 'RESET# sense on GPIO3 · CPU running';
+
+  // The counter starts at 0 on every ESP32 boot, so only a rise is a new reset.
+  if (resetCountSeen !== null && r.count > resetCountSeen) onPcReset(r);
+  resetCountSeen = r.count;
+
+  updateResetAutoToggle(r.autoFull);
+}
+
+function onPcReset(r) {
+  const text = r.restored
+    ? `PC reset — throttle back to 100% (${baseMhzCache} MHz)`
+    : 'PC reset detected';
+  const banner = $('reset-banner');
+  banner.textContent = text;
+  banner.classList.add('visible');
+  const pill = $('rst-pill');
+  pill.classList.remove('flash');
+  void pill.offsetWidth;            // restart the pulse animation
+  pill.classList.add('flash');
+  clearTimeout(resetFlashTimer);
+  resetFlashTimer = setTimeout(() => {
+    banner.classList.remove('visible');
+    pill.classList.remove('flash');
+  }, RESET_NOTICE_MS);
+  showToast(text, r.restored ? 'success' : 'fail');
+}
+
+function updateResetAutoToggle(liveOn) {
+  if (pendingResetAuto !== null && liveOn === pendingResetAuto) pendingResetAuto = null;
+  confirmedResetAuto = liveOn;
+  const bOn = $('rst-on'), bOff = $('rst-off');
+  bOn.classList.remove('active', 'pending');
+  bOff.classList.remove('active', 'pending');
+  if (pendingResetAuto !== null) {
+    (pendingResetAuto ? bOff : bOn).classList.add('active');
+    (pendingResetAuto ? bOn : bOff).classList.add('pending');
+  } else {
+    (liveOn ? bOn : bOff).classList.add('active');
+  }
+}
+
+async function setResetAuto(on) {
+  if (pendingResetAuto !== null || on === confirmedResetAuto) return;
+  pendingResetAuto = on;
+  updateResetAutoToggle(confirmedResetAuto);
+  try {
+    const res = await fetch('/api/reset-sense', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ autoFull: on })
+    });
+    if (!res.ok) throw new Error('failed');
+    const d = await res.json();
+    pendingResetAuto = null;
+    updateResetAutoToggle(d.autoFull);
+  } catch (_) {
+    pendingResetAuto = null;
+    updateResetAutoToggle(confirmedResetAuto);
+    showToast('Failed to change the reset setting', 'fail');
+  }
 }
 
 fetch('/api/telemetry')

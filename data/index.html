@@ -180,7 +180,33 @@
     .calib-warning svg { width: 1.3em; height: 1.3em; flex-shrink: 0; margin-top: 0.1em; color: var(--accent); }
 
     /* ── THROTTLE READOUT + SLIDER ── */
-    .readout-panel { text-align: center; padding-top: 1.8em; padding-bottom: 0.6em; }
+    .readout-panel { position: relative; text-align: center; padding-top: 1.8em; padding-bottom: 0.6em; }
+
+    /* ── PC RESET (RESET# sense on GPIO3) ──
+       The pill only shows once the sense has seen a running CPU. Green dot
+       while the CPU runs, red while RESET# is asserted, pulsing red for a few
+       seconds after a reset; the banner says what the reset did. */
+    .rst-pill {
+      position: absolute; top: 0.9em; left: 1.1em;
+      display: inline-flex; align-items: center; gap: 0.45em;
+      font-family: var(--mono); font-size: 0.72em; letter-spacing: 0.08em; color: var(--text-3);
+      border: 1px solid var(--border); padding: 0.2em 0.6em; background: var(--panel-2);
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+    }
+    .rst-pill.hidden { display: none; }
+    .rst-led { width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--green); box-shadow: 0 0 4px rgba(79, 191, 103, 0.6); }
+    .rst-pill.active, .rst-pill.flash { color: var(--red); border-color: rgba(255, 92, 92, 0.45); background: var(--red-dim); }
+    .rst-pill.active .rst-led, .rst-pill.flash .rst-led { background: var(--red); box-shadow: 0 0 6px rgba(255, 92, 92, 0.8); }
+    .rst-pill.flash { animation: rst-pulse 0.6s ease-in-out 6; }
+    @keyframes rst-pulse { 50% { box-shadow: 0 0 1em rgba(255, 92, 92, 0.55); } }
+    .reset-banner {
+      display: none; margin: 0.9em auto 0; max-width: 30em; padding: 0.55em 1em;
+      font-family: var(--mono); font-size: 0.85em; letter-spacing: 0.03em;
+      color: var(--red); background: var(--red-dim); border: 1px solid rgba(255, 92, 92, 0.35);
+    }
+    .reset-banner.visible { display: block; }
+    .control-row .freq-toggle .freq-btn { width: auto; min-width: 3.6em; padding: 0.45em 0.9em; }
+    #reset-sense-status .warn { color: var(--yellow); }
     .readout {
       font-family: var(--font-display);
       font-size: 5.5em;
@@ -388,6 +414,8 @@
       .readout-row { display: contents; }
       .readout { order: 1; font-size: 4.6em; align-self: center; }
       .readout-sub { order: 2; margin-top: 0.4em; font-size: 0.9em; }
+      .reset-banner { order: 2; }
+      .rst-pill { position: static; order: 0; align-self: flex-start; margin-bottom: 0.6em; font-size: 0.8em; }
       .slider-block { order: 3; margin-top: 1.1em; padding: 0; }
       .freq-stack { order: 4; }
       .user-presets { order: 5; }
@@ -427,6 +455,7 @@
       .controls-section { padding: 0 1em 0.6em; }
       .control-row { padding: 1em; gap: 0.9em; }
       .control-row button { width: auto; min-width: 6.4em; padding: 0.8em 1em; }
+      .control-row .freq-toggle .freq-btn { min-width: 3.8em; padding: 0.7em 1em; }
       .control-title { font-size: 1.1em; }
       .control-desc { font-size: 0.95em; }
 
@@ -501,6 +530,7 @@
 
     <!-- ── THROTTLE READOUT + SLIDER ── -->
     <div class="panel readout-panel">
+      <span class="rst-pill hidden" id="rst-pill" title="RESET# sense on GPIO3"><span class="rst-led"></span><span id="rst-pill-text">RESET#</span></span>
       <div class="readout-row">
         <div class="readout"><span class="readout-value-wrap" id="readout-value-wrap" title="Click to enter a target MHz"><span id="readout-value">0</span></span><span class="unit">MHz</span></div>
         <span class="freq-toggle freq-stack" id="speed-presets" role="group" aria-label="Quick speed presets">
@@ -511,6 +541,7 @@
         </span>
       </div>
       <div class="readout-sub" id="readout-sub"><span class="approx">≈ approx.</span> <span id="readout-sub-pct">0%</span> of base clock</div>
+      <div class="reset-banner" id="reset-banner" role="status"></div>
       <div class="user-presets">
         <div class="select-wrap preset-select" id="preset-select">
           <button type="button" class="select-trigger" id="preset-trigger" aria-haspopup="listbox" aria-expanded="false">
@@ -581,6 +612,17 @@
     <!-- ── CONTROLS ── -->
     <div class="section-label">Device Controls</div>
     <div class="controls-section">
+
+      <div class="control-row">
+        <div class="control-info">
+          <div class="control-title">Full Speed on PC Reset</div>
+          <div class="control-desc">Listens to RESET# on GPIO3 · <span id="reset-sense-status">checking…</span></div>
+        </div>
+        <span class="freq-toggle" id="rst-toggle">
+          <button class="freq-btn" id="rst-on"  onclick="setResetAuto(true)"  title="A PC reset puts the throttle back to 100%">On</button>
+          <button class="freq-btn" id="rst-off" onclick="setResetAuto(false)" title="Keep the throttle through a PC reset">Off</button>
+        </span>
+      </div>
 
       <div class="control-row">
         <div class="control-info">

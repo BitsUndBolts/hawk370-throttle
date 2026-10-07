@@ -4,7 +4,7 @@
  */
 
 // =============================================================================
-// HAWK 370 Wireless ThrottleBlaster — ESP32-C3 SuperMini Firmware 0.5
+// HAWK 370 Wireless Throttle Control — ESP32-C3 SuperMini Firmware 0.8
 //
 // Wireless Socket 370 CPU throttle controller (Mendocino / Coppermine /
 // Tualatin / VIA C3) for the HAWK 370 Slotket. Web server, Wi-Fi provisioning,
@@ -14,6 +14,7 @@
 //   Browser  <-- SSE (telemetry, throttle) / REST -->  ESP32-C3
 //   ESP32-C3 --> RMT loop / GPIO --> 2N7002 --> STPCLK# (Socket 370)
 //   ESP32-C3 <-- ADC1 (GPIO0 = VCORE, GPIO1 = VTT, 10k/10k dividers)
+//   ESP32-C3 <-- ADC1 (GPIO3 = RESET#, 10k series, optional wire)
 //
 // Modules:
 //   hawk_config.h     pins, polarity, network identity
@@ -21,6 +22,7 @@
 //   hawk_throttle.*   RMT output, glitch-free switching, Pause, CPU families
 //   hawk_presets.*    user speed presets per CPU family (NVS, host-tested)
 //   hawk_rails.*      VCORE / VTT monitoring
+//   hawk_reset.*      RESET# sense: back to full speed on a PC reset
 //   hawk_net.*        Wi-Fi modes, setup wizard backend, background reconnect
 //   hawk_web.*        REST API, SSE, OTA (firmware + LittleFS image), files
 //
@@ -38,6 +40,7 @@
 #include "hawk_config.h"
 #include "hawk_throttle.h"
 #include "hawk_rails.h"
+#include "hawk_reset.h"
 #include "hawk_net.h"
 #include "hawk_web.h"
 
@@ -53,13 +56,14 @@ void setup() {
   setCpuFrequencyMhz(160);
 
   Serial.begin(115200);
-  Serial.printf("\n--- HAWK 370 ThrottleBlaster %s booting ---\n", HAWK_FIRMWARE_VERSION);
+  Serial.printf("\n--- HAWK 370 ThrottleControl %s booting ---\n", HAWK_FIRMWARE_VERSION);
 
   // Bluetooth is unused: hand its RAM back to the heap.
   esp_bt_mem_release(ESP_BT_MODE_BLE);
 
   throttleBegin();   // always starts at full speed
   railsBegin();
+  resetSenseBegin(); // shares the rails' ADC unit, so after railsBegin()
 
   const bool littlefsOk = LittleFS.begin(true);
   Serial.println(littlefsOk ? "[STORAGE] LittleFS mounted." : "[CRITICAL] LittleFS mount failed!");
@@ -69,6 +73,7 @@ void setup() {
 }
 
 void loop() {
+  resetSenseTick();  // before throttleTick(): a PC reset is applied in the same pass
   throttleTick();
   netTick();
   railsTick();

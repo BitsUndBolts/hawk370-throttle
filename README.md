@@ -2,7 +2,7 @@
 
 <img src="data/hawk370_transparent.webp" alt="HAWK 370 Logo" width="200">
 
-<h1>HAWK 370 · Wireless ThrottleBlaster</h1>
+<h1>HAWK 370 · Wireless ThrottleControl</h1>
 
 **Firmware for the optional ESP32‑C3 SuperMini upgrade on the HAWK 370 Slotket: a Wi‑Fi controlled Socket 370 CPU throttle for retro PC builders.<br />Slow a Pentium III down to 386 speed from your browser, no jumpers, no reboot.**
 
@@ -77,6 +77,7 @@ The hotspot password is public on purpose. The hotspot is only for the local, on
 - **CPU family and base clock with APPLY.** Changing the family or base clock only changes the page. You can dial in the speed for the new CPU first, then press **APPLY** to send everything in one step, so a Mendocino never gets the 1200 MHz meant for a Tualatin.
 - **Your own presets.** Save speeds like "386DX‑40 = 25 MHz" per CPU family (100 slots shared by all families) in a searchable A‑Z list. A preset stores the effective MHz, so one measured on a Tualatin 1400 gives the same speed on a Tualatin 1133. Rename, edit, delete, and export/import everything as one JSON file to share with others.
 - **Pause at 0 MHz.** Holds STPCLK# asserted; the CPU resumes exactly where it stopped. Power‑on is always full speed, so the PC always POSTs.
+- **Full speed on PC reset (optional wire).** With one wire and a 10k resistor from the CPU's `RESET#` to GPIO3, pressing the PC's reset button puts the throttle back to 100 % before the BIOS starts, and the dashboard shows the reset. Can be switched off to keep a slow speed through a reset.
 - **Intel‑referenced, glitch‑free timing.** In the middle of the range the pattern uses the 440BX chipset's own 244 µs period with continuous duty; outside it the short phase stays at 32 µs and the period stretches. No STPCLK# phase is ever shorter than 32 µs, even while switching speed.
 - **Live VCORE / VTT telemetry** over Server‑Sent Events with sparkline graphs. Several browsers stay in sync.
 - **Web installer, OTA updates and file manager.** Install from the browser over USB, or update over Wi‑Fi by dropping files on the Files page.
@@ -97,6 +98,7 @@ The hotspot password is public on purpose. The hotspot is only for the local, on
 - **My presets.** Open the list, search, click a preset to apply it. "+ Save current" stores the current speed for the selected family; ✎ edits, renames or deletes. "Export all" / "Import…" move presets between devices.
 - **Keys.** ← / → ±1 MHz, Shift ±10 MHz, 1–4 for the % buttons.
 - **Power‑on** is always full speed with the stored family and base clock. The HAWK 370 never throttles the CPU while it boots.
+- **PC reset** (with the optional `RESET#` wire): the **RESET#** tag at the top left of the readout turns red while the PC is held in reset, and a banner and a message say when a reset put the speed back to 100 %. *Device Controls → Full Speed on PC Reset* switches this off or on and shows the live state and the voltage on GPIO3.
 
 ## Updating: installer or Files page
 
@@ -126,6 +128,7 @@ Runs on an **ESP32‑C3 SuperMini** fitted to the optional footprint on **HAWK 3
 | `STPCLK#` drive | GPIO 7 | Via onboard 2N7002, RMT TX output |
 | VCORE sense | GPIO 0 (ADC1_CH0) | 10k/10k divider + 100nF |
 | VTT sense | GPIO 1 (ADC1_CH1) | 10k/10k divider + 100nF |
+| `RESET#` sense (optional) | GPIO 3 (ADC1_CH3) | Wire with a 10k series resistor, see below |
 
 The 2N7002 gate has a 10k pull‑down to VSS, so STPCLK# stays released while the ESP32 is in reset or not fitted. The STPCLK# waveform is looped entirely in RMT hardware, so Wi‑Fi activity can't introduce jitter into the timing.
 
@@ -175,6 +178,23 @@ The [web installer](https://bitsundbolts.github.io/hawk370-throttle/) only insta
 
 After flashing, continue with the Wi‑Fi setup described in the [Quick Start](#quick-start-install-the-firmware).
 
+### Optional: full speed on PC reset (`RESET#` wire)
+
+A very low speed set on the dashboard survives a press of the PC's reset button, because the HAWK 370 keeps running. If the CPU is slow enough, the BIOS then doesn't get through POST. One wire fixes that:
+
+```
+CPU RESET# ──[10k]────────── GPIO3 (SuperMini)
+            ↑ resistor at the RESET# end of the wire
+```
+
+- Take `RESET#` from the signal side of its 75 Ω pull‑up to VTT. It sits at VTT (1.25–1.5 V) while the CPU runs and drops to about 0.2 V while the reset button is held.
+- Put the resistor (any 10k, 1/8 W or SMD) right at the `RESET#` end, so the wire hangs off the CPU signal through 10k and not directly.
+- GPIO3 is only ever an analog input with the ESP32's internal pull‑down. It never drives the line. The pull‑down can only pull `RESET#` *down* by a few mV. Even a firmware fault driving GPIO3 at 3.3 V would raise `RESET#` by only about 13 mV through the 10k and the 75 Ω termination.
+- GPIO3 sees about 80 % of `RESET#` (10k against the ~45k pull‑down): ~1.2 V while the CPU runs, ~0.16 V in reset. Below 0.5 V counts as reset, above 0.7 V as running.
+- Without the wire the pin reads 0 V. The feature only arms after it has seen a running CPU, so the dashboard just shows "not fitted" and nothing changes.
+
+The pin is sampled every millisecond. A press of the reset button is seen within about 2 ms, while the CPU is still held in reset. Very short reset pulses from software (some reboot paths) may be missed. Ctrl+Alt+Del usually restarts the BIOS without pulling `RESET#` low, so it may not be seen.
+
 ## Web UI overview
 
 | Page | Purpose |
@@ -197,7 +217,8 @@ After flashing, continue with the Wi‑Fi setup described in the [Quick Start](#
 | `/api/presets/save` | POST | Create or edit: `{"family":2,"name":"386DX-40","mhz":25,"refBaseMhz":1400,"originalName":"…"}` |
 | `/api/presets/delete` | POST | `{"family":2,"name":"386DX-40"}` |
 | `/api/presets/import` | POST | Merge `{"family":2,"presets":[…]}` (the dashboard splits export files by family) |
-| `/api/telemetry` | GET | One‑shot voltage/temp/RSSI/memory snapshot |
+| `/api/telemetry` | GET | One‑shot voltage/temp/RSSI/memory snapshot, including the `reset` state below |
+| `/api/reset-sense` | GET / POST | PC reset sense: `fitted`, `asserted`, `heldMs`, `count`, `agoMs`, `restored`, `senseV`, `autoFull`. POST `{"autoFull":false}` keeps the speed through a PC reset (stored) |
 | `/events` | SSE | `telemetry` every ~500 ms, `throttle` on every change, `presets` when presets change |
 | `/api/system` | GET | Firmware version, IP, SSID, storage usage |
 | `/api/ping` | GET | Liveness probe with boot id and setup‑mode flag (CORS open; used to find the device after a restart or Wi‑Fi reset) |
@@ -213,11 +234,12 @@ After flashing, continue with the Wi‑Fi setup described in the [Quick Start](#
 | File | Purpose |
 |---|---|
 | `ESP32_C3_SuperMini.ino` | `setup()` / `loop()` only |
-| `hawk_config.h` | Pins, STPCLK# polarity, network identity, firmware version |
+| `hawk_config.h` | Pins, STPCLK# polarity, `RESET#` thresholds, network identity, firmware version |
 | `hawk_pattern.*` | STPCLK# timing maths: pure C++, tested on a PC |
 | `hawk_throttle.*` | RMT output, glitch‑free switching, Pause, CPU families |
 | `hawk_presets.*` | User presets per CPU family, one compact record in NVS |
 | `hawk_rails.*` | VCORE / VTT monitoring |
+| `hawk_reset.*` | `RESET#` sense on GPIO3: back to full speed on a PC reset |
 | `hawk_net.*` | Wi‑Fi modes, setup wizard, background reconnect |
 | `hawk_web.*` | REST API, SSE, OTA, file manager |
 | `partitions.csv` | 4 MB flash layout: NVS, two OTA app slots, LittleFS, core dump |

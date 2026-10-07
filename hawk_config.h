@@ -13,7 +13,7 @@
 #include "driver/gpio.h"
 #include "hal/adc_types.h"
 
-#define HAWK_FIRMWARE_VERSION "0.7"
+#define HAWK_FIRMWARE_VERSION "0.8"
 
 // ── STPCLK# drive ────────────────────────────────────────────────────────────
 // GPIO7 drives the gate of the onboard 2N7002; its drain pulls STPCLK# to VSS.
@@ -33,6 +33,23 @@ static const bool STPCLK_INVERTED = false;
 static const adc_channel_t VCORE_ADC_CHANNEL = ADC_CHANNEL_0;   // GPIO0
 static const adc_channel_t VTT_ADC_CHANNEL   = ADC_CHANNEL_1;   // GPIO1
 static const float         RAIL_DIVIDER_RATIO = 2.0f;
+
+// ── RESET# sense (optional bodge wire, verified levels: 1.5 V run, 0.2 V reset)
+// GPIO3 = ADC1 channel 3 listens to the CPU's RESET# through a 10k series
+// resistor, so a PC reset puts the throttle back to full speed (a very low
+// speed would otherwise survive the reset and the BIOS may not POST).
+//   RESET# --10k-- GPIO3   (resistor at the RESET# end of the wire)
+// The pin is only ever an analog input with the internal pull-down on: it can
+// pull RESET# down by a few mV, never up. Even a firmware fault driving the pin
+// at 3.3 V could raise RESET# by only ~13 mV through the 10k and the board's
+// 75R termination. The pull-down also makes an unconnected pin read 0 V, so
+// the feature arms only after it has seen a running CPU ("not fitted" until then).
+// With the pull-down (~45k) the pin sees ~80% of RESET#: ~1.2 V running at
+// VTT 1.5 V (~1.0 V at 1.25 V), ~0.16 V in reset.
+static const gpio_num_t    RESET_SENSE_GPIO        = GPIO_NUM_3;
+static const adc_channel_t RESET_SENSE_ADC_CHANNEL = ADC_CHANNEL_3;   // GPIO3
+static const int           RESET_ASSERT_MV         = 500;   // pin below this -> RESET# asserted
+static const int           RESET_RELEASE_MV        = 700;   // pin above this -> CPU running
 
 // ── Network identity ─────────────────────────────────────────────────────────
 static const char* const HAWK_HOSTNAME    = "hawk370";

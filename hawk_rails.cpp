@@ -104,3 +104,4 @@ void railsTick() {
 RailReading railsLatest() { return latest; }
 bool railsOk()            { return ok; }
 bool railsCalibrated()    { return caliVcore != nullptr && caliVtt != nullptr; }
+adc_oneshot_unit_handle_t railsAdcUnit() { return adcUnit; }

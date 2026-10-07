@@ -13,6 +13,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include "esp_adc/adc_oneshot.h"
 
 struct RailReading {
   float vcore;   // volts, NAN if unavailable
@@ -24,3 +25,7 @@ void        railsTick();           // call from loop()
 RailReading railsLatest();
 bool        railsOk();
 bool        railsCalibrated();     // eFuse calibration active
+
+// ADC1, created by railsBegin() (nullptr if that failed). Shared with the
+// RESET# sense (hawk_reset.cpp), which reads its own channel from a task.
+adc_oneshot_unit_handle_t railsAdcUnit();
