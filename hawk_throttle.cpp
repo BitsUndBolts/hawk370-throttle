@@ -368,6 +368,11 @@ void throttleTick() {
   }
 }
 
+void throttleReleaseNow() {
+  throttleRequestSpeed(100.0f);
+  throttleTick();
+}
+
 static float previewDelivered(float speedPercent, uint8_t family) {
   Pattern p;
   buildPattern(speedPercent, CPU_FAMILIES[family].timing, p);

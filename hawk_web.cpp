@@ -765,6 +765,9 @@ void webTick() {
 
   if (rebootPending && (int32_t) (now - rebootAt) >= 0) {
     Serial.println("[SYSTEM] Rebooting...");
+    // The RMT keeps running through a restart: leave the pattern at a clean
+    // edge first, so no STPCLK# phase is cut short (see throttleReleaseNow()).
+    throttleReleaseNow();
     delay(50);
     ESP.restart();
   }

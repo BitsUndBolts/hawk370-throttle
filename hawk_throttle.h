@@ -54,6 +54,12 @@ bool throttleBegin();
 // Applies pending requests and persists config changes. Call from loop().
 void throttleTick();
 
+// Puts the CPU back to full speed right now, through the normal glitch-free
+// switch. Loop task only. Call it before ESP.restart(): a restart does not stop
+// the RMT, so the old pattern would keep running while the ESP32 boots and the
+// next boot would take the pad away in the middle of a phase.
+void throttleReleaseNow();
+
 // Thread-safe, callable from web handlers. Return the resulting state.
 ThrottleState throttleRequestSpeed(float speedPercent);
 // speedPercent < 0 keeps the current speed; otherwise family, base clock and
