@@ -926,6 +926,7 @@ void webBegin(bool littlefsMounted) {
   }
 
   if (littlefsOk) removeStaleTempFiles();
+  temperatureRead();               // first use sets the sensor up: do that here, not in two tasks at once
   presetsBegin();
   setupRoutes();
   server.begin();

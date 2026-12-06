@@ -748,9 +748,10 @@ function updateWifiBars(rssi) {
 function pushTelemetry(data) {
   pushVoltage('vcore', data.vcore);
   pushVoltage('vtt', data.vtt);
-  if (data.temp !== undefined)    $('esp_temp').innerText = `${data.temp.toFixed(1)} °C`;
-  if (data.rssi !== undefined)    updateWifiBars(data.rssi);
-  if (data.mem !== undefined)     $('free_memory').innerText = `${Math.floor(data.mem / 1024)} KB`;
+  // A reading the firmware could not take arrives as null, not as a number.
+  if (typeof data.temp === 'number') $('esp_temp').innerText = `${data.temp.toFixed(1)} °C`;
+  if (typeof data.rssi === 'number') updateWifiBars(data.rssi);
+  if (typeof data.mem === 'number')  $('free_memory').innerText = `${Math.floor(data.mem / 1024)} KB`;
   if (data.wifiPs !== undefined)  updateWifiPsToggle(data.wifiPs);
   if (data.reset)                 pushResetSense(data.reset);
   lastSSEActivity = Date.now();
@@ -863,6 +864,35 @@ fetch('/api/telemetry')
   .then(pushTelemetry)
   .catch(() => {});
 
+/* A pushed throttle state must not move the slider while our own change is
+   still settling or the MHz field is being typed in. Such an event is not
+   dropped, though: the newest one is kept and looked at again afterwards.
+   Otherwise a change from elsewhere that arrives in that moment (a PC reset
+   putting the speed back to 100%, another browser) would never show up here.
+   An echo of our own change is harmless: it carries the state the reply has
+   already applied, and anything older is dropped by the revision check in
+   applyThrottleState(). */
+const SSE_SETTLE_MS = 800;
+let heldThrottleEvent = null;
+let heldThrottleTimer = null;
+
+function onThrottleEvent(data) {
+  const settling = inFlight > 0 || Date.now() - localChangeAt < SSE_SETTLE_MS ||
+                   document.getElementById('mhz-edit-input');
+  if (!settling) {
+    heldThrottleEvent = null;
+    applyThrottleState(data, true);
+    return;
+  }
+  heldThrottleEvent = data;
+  clearTimeout(heldThrottleTimer);
+  heldThrottleTimer = setTimeout(() => {
+    const held = heldThrottleEvent;
+    heldThrottleEvent = null;
+    if (held) onThrottleEvent(held);
+  }, 250);
+}
+
 let throttleEvents = new EventSource('/events');
 
 function attachSSEHandlers(es) {
@@ -870,9 +900,7 @@ function attachSSEHandlers(es) {
   // Throttle changes made from another browser (or this one) are pushed here.
   es.addEventListener('throttle', e => {
     lastSSEActivity = Date.now();
-    if (inFlight > 0 || Date.now() - localChangeAt < 800) return;   // our own change is still settling
-    if (document.getElementById('mhz-edit-input')) return;
-    applyThrottleState(JSON.parse(e.data), true);
+    onThrottleEvent(JSON.parse(e.data));
   });
   es.addEventListener('ping', () => { lastSSEActivity = Date.now(); });
   // Presets changed (maybe from another browser): reload if it is our family.
