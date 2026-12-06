@@ -567,6 +567,8 @@
     /* ── QUEUE MANAGEMENT ───────────────────────────────────────────────── */
     function addFiles(files) {
       for (const file of files) {
+        // A file whose upload failed can be added again: it replaces the failed entry.
+        queue = queue.filter(e => !(e.status === 'failed' && e.file.name === file.name));
         // Deduplicate by name
         if (queue.some(e => e.file.name === file.name)) continue;
         const why = rejectReason(file);
@@ -630,7 +632,7 @@
               <div class="q-progress-bar" id="qbar-${entry.id}"></div>
             </div>
           </div>
-          ${entry.status === 'pending'
+          ${entry.status === 'pending' || entry.status === 'failed'
             ? `<button class="q-remove" data-id="${entry.id}" title="Remove">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
