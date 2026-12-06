@@ -621,7 +621,13 @@
 
       function pollConnectionStatus() {
         fetch('/api/status')
-          .then(res => res.json())
+          .then(res => {
+            // 403: the device has left setup mode. After /save that only happens
+            // when it joined the network and restarted without waiting for this
+            // page (this phone had left the hotspot meanwhile).
+            if (res.status === 403) return { status: "success" };
+            return res.json();
+          })
           .then(data => {
             if (data.status === "still_checking") {
               setTimeout(pollConnectionStatus, 1000);
@@ -632,7 +638,7 @@
               showScreen('scr-done');
               startMigrationSequence();
             } else {
-              resetFormState("Authentication failed: incorrect password.");
+              resetFormState("Could not join the network. Check the password and try again.");
             }
           })
           .catch(() => setTimeout(pollConnectionStatus, 1500));

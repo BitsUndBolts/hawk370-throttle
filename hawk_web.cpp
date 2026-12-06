@@ -32,11 +32,16 @@ static uint32_t bootId = 0;
 
 static const uint32_t TELEMETRY_PUSH_MS = 500;
 static const uint32_t SSE_PING_MS       = 25000;
+static const uint32_t SETUP_RESTART_FALLBACK_MS = 15000;   // see webTick()
 
 uint32_t webBootId() { return bootId; }
 
+// The earlier of two requests wins: a restart that is already due sooner is
+// never pushed back by a later request.
 void webRequestReboot(uint32_t delayMs) {
-  rebootAt      = millis() + delayMs;
+  const uint32_t at = millis() + delayMs;
+  if (rebootPending && (int32_t) (at - rebootAt) >= 0) return;
+  rebootAt      = at;
   rebootPending = true;
 }
 
@@ -579,7 +584,7 @@ static void setupRoutes() {
     switch (netCredentialTestStatus()) {
       case CRED_SUCCESS:
         sendStatus(request, 200, "success");
-        if (!rebootPending) webRequestReboot(1500);
+        webRequestReboot(1500);
         break;
       case CRED_FAILED:
         sendStatus(request, 200, "fail");
@@ -935,6 +940,16 @@ void webBegin(bool littlefsMounted) {
 
 void webTick() {
   const uint32_t now = millis();
+
+  // Setup wizard: the network was joined and the credentials are stored. The
+  // wizard normally sees that through /api/status, which restarts into station
+  // mode. A phone that has left the setup hotspot meanwhile never asks, so
+  // restart without it after a while.
+  static bool setupRestartArmed = false;
+  if (!setupRestartArmed && netCredentialTestStatus() == CRED_SUCCESS) {
+    setupRestartArmed = true;
+    webRequestReboot(SETUP_RESTART_FALLBACK_MS);
+  }
 
   if (rebootPending && (int32_t) (now - rebootAt) >= 0) {
     Serial.println("[SYSTEM] Rebooting...");
