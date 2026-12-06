@@ -306,12 +306,19 @@
         <p>This browser has no Web Serial. Use <strong>Chrome, Edge</strong> or another Chromium browser (Firefox from version 151). Safari is not supported.</p>
       </div>
 
+      <div class="notice">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+        <p><strong>Take the SuperMini off the HAWK 370 before you connect it to USB.</strong> This is a precaution: it makes sure no USB 5 V or 3.3 V can reach a CPU that can't tolerate it. Updates over Wi-Fi (the dashboard's Files page) are fine with the module fitted.</p>
+      </div>
+
       <div>
         <div class="section-label">Before you begin</div>
         <div class="steps">
           <div class="step-row">
             <div class="step-num">1</div>
-            <div class="step-text">Connect the <strong>ESP32-C3 SuperMini</strong> to this computer with a USB <strong>data</strong> cable.</div>
+            <div class="step-text">Take the <strong>ESP32-C3 SuperMini</strong> off the HAWK 370 and connect it to this computer with a USB <strong>data</strong> cable.</div>
           </div>
           <div class="step-row">
             <div class="step-num">2</div>
@@ -336,6 +343,7 @@
           <div class="step-row">
             <div class="step-num">4</div>
             <div class="step-text">
+              Unplug USB and fit the SuperMini on the HAWK 370 again.
               After a fresh install, join the <strong>HAWK370-Setup</strong> Wi-Fi hotspot (password <code>hawk370setup</code>) and open
               <a href="http://hawk370.local">hawk370.local</a> (or <code>192.168.8.1</code>) to run the setup wizard.
               After an update the dashboard is back at its usual address.
