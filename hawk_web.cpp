@@ -18,6 +18,8 @@
 #include <AsyncJson.h>
 #include <ArduinoJson.h>
 #include <math.h>
+#include <string.h>
+#include "esp_partition.h"
 
 static AsyncWebServer   server(80);
 static AsyncEventSource events("/events");
@@ -37,6 +39,110 @@ void webRequestReboot(uint32_t delayMs) {
   rebootAt      = millis() + delayMs;
   rebootPending = true;
 }
+
+// ── Storage image marker ─────────────────────────────────────────────────────
+// A storage image (HAWK370_littlefs.bin) overwrites the file system in place.
+// If that stops half-way (Wi-Fi drop, browser closed, power lost), the
+// partition holds a mix of old and new blocks that may still mount and would
+// then serve broken pages. So before the first byte of an image is written, a
+// marker goes into the last sector of the storage partition. A complete image
+// overwrites that sector (also when it is written by the USB installer or the
+// Arduino IDE), so the marker is gone exactly when the storage is whole again.
+// While the marker is there, the storage stays offline and "/" serves the
+// built-in recovery page below.
+static const size_t FLASH_SECTOR_BYTES = 4096;
+static const char   STORAGE_MARKER[16] = { 'H', 'A', 'W', 'K', '3', '7', '0', ' ',
+                                           'F', 'S', ' ', 'D', 'I', 'R', 'T', 'Y' };
+static bool         storageIncomplete  = false;   // marker present (kept in RAM after boot)
+
+static const esp_partition_t* storagePartition() {
+  // The same lookup the Update class uses for U_SPIFFS.
+  const esp_partition_t* p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA,
+                                                      ESP_PARTITION_SUBTYPE_DATA_SPIFFS, nullptr);
+  return (p && p->size >= 2 * FLASH_SECTOR_BYTES && p->size % FLASH_SECTOR_BYTES == 0) ? p : nullptr;
+}
+
+static bool storageMarkerPresent() {
+  const esp_partition_t* p = storagePartition();
+  char found[sizeof(STORAGE_MARKER)];
+  if (!p || esp_partition_read(p, p->size - FLASH_SECTOR_BYTES, found, sizeof(found)) != ESP_OK) return false;
+  return memcmp(found, STORAGE_MARKER, sizeof(found)) == 0;
+}
+
+static void storageMarkerSet() {
+  storageIncomplete = true;
+  const esp_partition_t* p = storagePartition();
+  if (!p) return;
+  if (esp_partition_erase_range(p, p->size - FLASH_SECTOR_BYTES, FLASH_SECTOR_BYTES) == ESP_OK) {
+    esp_partition_write(p, p->size - FLASH_SECTOR_BYTES, STORAGE_MARKER, sizeof(STORAGE_MARKER));
+  }
+}
+
+// After a complete image. A full-size image has already overwritten the
+// marker; this covers an image that is shorter than the partition.
+static void storageMarkerClear() {
+  storageIncomplete = false;
+  const esp_partition_t* p = storagePartition();
+  if (p && storageMarkerPresent()) esp_partition_erase_range(p, p->size - FLASH_SECTOR_BYTES, FLASH_SECTOR_BYTES);
+}
+
+// ── Recovery page ────────────────────────────────────────────────────────────
+// Lives in the firmware, not in the storage, so it is there when the web pages
+// are not: after an interrupted storage image, or when index.html was deleted.
+// Also always reachable as /recovery. It writes a storage image and restarts.
+static const char RECOVERY_PAGE[] = R"HTML(<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAWK 370 - Recovery</title>
+<style>
+body { background: #0c0f0b; color: #d6d9cf; font: 16px/1.5 Consolas, Menlo, monospace; max-width: 36em; margin: 2em auto; padding: 0 1em; }
+h1 { color: #ffb000; font-size: 1.3em; }
+b { color: #ffb000; }
+button, input { font: inherit; margin: 0.4em 0; }
+#s { color: #ffb000; min-height: 1.5em; }
+</style>
+</head>
+<body>
+<h1>HAWK 370 - Recovery</h1>
+<p>The web pages are missing or incomplete, most likely because an update was interrupted. The throttle itself is not affected, and your Wi-Fi settings, CPU settings and presets are safe.</p>
+<p>Download <b>HAWK370_littlefs.bin</b> from the release page (github.com/BitsUndBolts/hawk370-throttle/releases), choose it here and press the button. The HAWK 370 restarts when it is done.</p>
+<p><input type="file" id="f" accept=".bin"><br><button type="button" id="b">Upload web pages</button></p>
+<p id="s"></p>
+<script>
+var f = document.getElementById('f'), b = document.getElementById('b'), s = document.getElementById('s');
+function back() {
+  fetch('/api/ping', { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw 0; location.href = '/'; })
+    .catch(function () { setTimeout(back, 1500); });
+}
+b.onclick = function () {
+  var file = f.files[0];
+  if (!file) { s.textContent = 'Choose HAWK370_littlefs.bin first.'; return; }
+  if (!/littlefs.*\.bin$/i.test(file.name)) { s.textContent = 'This is not a storage image (HAWK370_littlefs.bin).'; return; }
+  var d = new FormData();
+  d.append('firmware', file, file.name);
+  var x = new XMLHttpRequest();
+  b.disabled = true;
+  x.upload.onprogress = function (e) {
+    if (e.lengthComputable) s.textContent = 'Uploading: ' + Math.round(e.loaded / e.total * 100) + ' %';
+  };
+  x.onload = function () {
+    if (x.status === 200) { s.textContent = 'Done. Restarting, this page opens the dashboard by itself.'; setTimeout(back, 4000); return; }
+    var m = '';
+    try { m = JSON.parse(x.responseText).message || ''; } catch (e) {}
+    s.textContent = 'Upload failed. ' + m;
+    b.disabled = false;
+  };
+  x.onerror = function () { s.textContent = 'Upload failed: connection lost. Try again.'; b.disabled = false; };
+  x.open('POST', '/ota/firmware?target=fs');
+  x.send(d);
+};
+</script>
+</body>
+</html>
+)HTML";
 
 // ── Response helpers ─────────────────────────────────────────────────────────
 
@@ -64,6 +170,17 @@ static void sendFile(AsyncWebServerRequest* request, const String& path, const S
     r = request->beginResponse(LittleFS, path, type);
   }
   r->addHeader("Cache-Control", "no-cache");   // always revalidate after a web-file update
+  request->send(r);
+}
+
+// True if the storage can serve this page (plain or gzipped).
+static bool pageAvailable(const String& path) {
+  return littlefsOk && (LittleFS.exists(path) || LittleFS.exists(path + ".gz"));
+}
+
+static void sendRecoveryPage(AsyncWebServerRequest* request) {
+  AsyncWebServerResponse* r = request->beginResponse(200, "text/html", RECOVERY_PAGE);
+  r->addHeader("Cache-Control", "no-store");
   request->send(r);
 }
 
@@ -162,8 +279,10 @@ static String telemetryJson() {
 // ── Uploads ──────────────────────────────────────────────────────────────────
 
 struct UploadContext {
+  uint32_t id    = 0;       // tells this upload from the one before it
   bool   started = false;
   bool   error   = false;
+  bool   answered = false;  // the request ended normally (its answer went out)
   String message;
   File   file;
   String finalPath;
@@ -174,11 +293,27 @@ struct UploadContext {
 
 static UploadContext otaCtx;
 static UploadContext fileCtx;
+static uint32_t      uploadSeq = 0;
 
 static void uploadFail(UploadContext& ctx, const String& msg) {
   ctx.error   = true;
   ctx.message = msg;
   Serial.println("[OTA] " + msg);
+}
+
+// The connection of a firmware / storage-image upload has closed. Nothing to
+// do if the request had ended normally, or if a newer upload has taken its
+// place. Otherwise the browser went away half-way (Wi-Fi drop, tab closed):
+// end the update, or the Update object stays "running" and refuses every
+// later upload until the next restart.
+static void abandonFirmwareUpload(uint32_t id) {
+  if (otaCtx.id != id || otaCtx.answered) return;
+  otaCtx.answered = true;
+  if (Update.isRunning()) Update.abort();
+  Serial.println("[OTA] Upload interrupted");
+  // A storage image that had started stays offline (recovery page). If it
+  // never got as far as writing, the old pages are still good: mount them.
+  if (otaCtx.filesystemImage && !storageIncomplete && !littlefsOk) littlefsOk = LittleFS.begin(false);
 }
 
 // Firmware (.bin) or, with ?target=fs, a LittleFS image built by mklittlefs.
@@ -190,6 +325,9 @@ static void handleFirmwareUpload(AsyncWebServerRequest* request, const String& f
   if (index == 0) {
     otaCtx = UploadContext{};
     otaCtx.started = true;
+    otaCtx.id = ++uploadSeq;
+    const uint32_t id = otaCtx.id;
+    request->onDisconnect([id]() { abandonFirmwareUpload(id); });
     otaCtx.filesystemImage = request->hasParam("target") && request->getParam("target")->value() == "fs";
     otaCtx.keepRunning     = otaCtx.filesystemImage &&
                              request->hasParam("reboot") && request->getParam("reboot")->value() == "0";
@@ -203,6 +341,7 @@ static void handleFirmwareUpload(AsyncWebServerRequest* request, const String& f
       uploadFail(otaCtx, String("Update.begin() failed: ") + Update.errorString());
       return;
     }
+    if (otaCtx.filesystemImage) storageMarkerSet();   // until the whole image is in place
   }
   if (otaCtx.error) return;
 
@@ -216,6 +355,7 @@ static void handleFirmwareUpload(AsyncWebServerRequest* request, const String& f
     if (!Update.end(true)) {
       uploadFail(otaCtx, String("Verify error: ") + Update.errorString());
     } else {
+      if (otaCtx.filesystemImage) storageMarkerClear();
       Serial.printf("[OTA] %u bytes written and verified\n", (unsigned) (index + len));
     }
   }
@@ -226,10 +366,14 @@ static void finishFirmwareUpload(AsyncWebServerRequest* request) {
     sendStatus(request, 400, "error", "No file received");
     return;
   }
+  otaCtx.answered = true;
   if (otaCtx.error || Update.hasError()) {
     const String msg = otaCtx.message.length() ? otaCtx.message : String(Update.errorString());
     sendStatus(request, 500, "error", msg.c_str());
-    if (otaCtx.filesystemImage) webRequestReboot(1500);   // storage was unmounted
+    // A storage image that had started stays offline (recovery page) and can
+    // be sent again. If it never got as far as writing, the old pages are
+    // still good: mount them again.
+    if (otaCtx.filesystemImage && !storageIncomplete && !littlefsOk) littlefsOk = LittleFS.begin(false);
     return;
   }
   if (otaCtx.keepRunning) {
@@ -249,12 +393,25 @@ static void finishFirmwareUpload(AsyncWebServerRequest* request) {
   webRequestReboot(1000);   // let the response reach the browser first
 }
 
+// The connection of a file upload has closed before the request ended: close
+// and remove the temporary file (it cannot be deleted on the Files page).
+static void abandonFileUpload(uint32_t id) {
+  if (fileCtx.id != id || fileCtx.answered) return;
+  fileCtx.answered = true;
+  if (fileCtx.file) fileCtx.file.close();
+  if (littlefsOk && fileCtx.tmpPath.length() && LittleFS.exists(fileCtx.tmpPath)) LittleFS.remove(fileCtx.tmpPath);
+  Serial.println("[FS] Upload interrupted");
+}
+
 // Regular file into LittleFS, written to <name>.tmp and renamed when complete.
 static void handleFileUpload(AsyncWebServerRequest* request, const String& filename,
                              size_t index, uint8_t* data, size_t len, bool final) {
   if (index == 0) {
     fileCtx = UploadContext{};
     fileCtx.started = true;
+    fileCtx.id = ++uploadSeq;
+    const uint32_t id = fileCtx.id;
+    request->onDisconnect([id]() { abandonFileUpload(id); });
 
     String target = "/" + filename;
     if (request->hasParam("path", true)) {
@@ -309,6 +466,7 @@ static void finishFileUpload(AsyncWebServerRequest* request) {
     sendStatus(request, 400, "error", "No file received");
     return;
   }
+  fileCtx.answered = true;
   if (fileCtx.error) {
     if (fileCtx.file) fileCtx.file.close();
     if (fileCtx.tmpPath.length() && LittleFS.exists(fileCtx.tmpPath)) LittleFS.remove(fileCtx.tmpPath);
@@ -353,12 +511,12 @@ static void setupRoutes() {
   // Root: setup wizard until a Wi-Fi mode is chosen, dashboard afterwards.
   server.on("/", HTTP_GET, [](AsyncWebServerRequest* request) {
     const char* page = netProvisioning() ? "/setup.html" : "/index.html";
-    if (littlefsOk && (LittleFS.exists(page) || LittleFS.exists(String(page) + ".gz"))) {
-      sendFile(request, page, "text/html");
-    } else {
-      request->send(404, "text/plain", String("Error 404: '") + page + "' missing from storage.");
-    }
+    if (pageAvailable(page)) sendFile(request, page, "text/html");
+    else sendRecoveryPage(request);   // no web pages in the storage: offer to write them
   });
+
+  // Always there, whatever the storage holds (see RECOVERY_PAGE).
+  server.on("/recovery", HTTP_GET, sendRecoveryPage);
 
   // ── Setup wizard ─────────────────────────────────────────────────────
   server.on("/save", HTTP_POST, [](AsyncWebServerRequest* request) {
@@ -734,14 +892,18 @@ static void setupRoutes() {
   // ── Fallback: extension-less pages ("/files" -> "/files.html") ────────
   server.onNotFound([](AsyncWebServerRequest* request) {
     String path = request->url();
-    if (path.startsWith("/api/") || path.startsWith("/ota/") || path == "/save" || path == "/events" ||
-        !littlefsOk) {
+    if (path.startsWith("/api/") || path.startsWith("/ota/") || path == "/save" || path == "/events") {
       request->send(404, "text/plain", "404: Not Found");
       return;
     }
     if (path.indexOf('.') < 0) path += ".html";
-    if (LittleFS.exists(path) || LittleFS.exists(path + ".gz")) {
+    if (pageAvailable(path)) {
       sendFile(request, path, contentTypeFor(path));
+      return;
+    }
+    // A page was asked for, but the storage holds no web pages at all.
+    if (path.endsWith(".html") && !pageAvailable("/index.html")) {
+      sendRecoveryPage(request);
       return;
     }
     request->send(404, "text/plain", "Error 404: '" + path + "' not found on this device.");
@@ -753,6 +915,16 @@ static void setupRoutes() {
 void webBegin(bool littlefsMounted) {
   littlefsOk = littlefsMounted;
   bootId     = esp_random() | 1;   // never 0
+
+  // A storage image that was started and never completed (see the marker
+  // above): do not serve pages from it.
+  storageIncomplete = storageMarkerPresent();
+  if (storageIncomplete) {
+    Serial.println("[STORAGE] The last storage image is incomplete: storage offline, serving the recovery page");
+    if (littlefsOk) LittleFS.end();
+    littlefsOk = false;
+  }
+
   if (littlefsOk) removeStaleTempFiles();
   presetsBegin();
   setupRoutes();

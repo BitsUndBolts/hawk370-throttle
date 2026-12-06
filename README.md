@@ -78,7 +78,7 @@ The hotspot password is public on purpose. The hotspot is only for the local, on
 - **Full speed on PC reset (optional wire).** With one wire and a 10k resistor from the CPU's `RESET#` to GPIO3, pressing the PC's reset button puts the throttle back to 100 % before the BIOS starts, and the dashboard shows the reset. Can be switched off to keep a slow speed through a reset.
 - **Intel‑referenced, glitch‑free timing.** In the middle of the range the pattern uses the 440BX chipset's own 244 µs period with continuous duty; outside it the short phase stays at 32 µs and the period stretches. No STPCLK# phase is ever shorter than 32 µs, even while switching speed.
 - **Live VCORE / VTT telemetry** over Server‑Sent Events with sparkline graphs. Several browsers stay in sync.
-- **Web installer, OTA updates and file manager.** Install from the browser over USB, or update over Wi‑Fi by dropping files on the Files page.
+- **Web installer, OTA updates and file manager.** Install from the browser over USB, or update over Wi‑Fi by dropping files on the Files page. An interrupted update of the web pages ends on a built‑in recovery page, not on a dead dashboard.
 - **Made for phones too.** On a phone in portrait the pages switch to one column with finger‑sized controls: slider, % buttons, presets, APPLY and the voltage graphs are all there.
 - **Robust Wi‑Fi.** Joining your network never blocks boot. If it is not reachable, the `HAWK370-Setup` access point (password `hawk370setup`) comes up with the dashboard while the station keeps retrying.
 - **Wi‑Fi power‑saving toggle.** Switch between low‑latency (`Max`) and power‑saving (`Eco`) modem modes on the fly.
@@ -114,6 +114,8 @@ Both ways use the files of a release. The web installer fetches them by itself; 
 When both files are dropped together, the web pages are written first and the firmware last, and the HAWK 370 restarts once at the end. A new firmware is checked before it is used, so a failed upload leaves the old firmware running. Settings and presets are stored separately and are never touched by an update.
 
 The Files page refuses the installer‑only files (`HAWK370_bootloader.bin`, `HAWK370_partitions.bin`, `boot_app0.bin`, merged images) and anything larger than its partition before uploading.
+
+**If an update is interrupted.** A firmware upload that stops half‑way changes nothing: the old firmware keeps running, and you can upload again. A storage image (`HAWK370_littlefs.bin`) that stops half‑way (Wi‑Fi drop, browser closed, PC switched off) leaves the web pages incomplete. The HAWK 370 notices this and shows a small built‑in **recovery page** instead of the dashboard, where you upload `HAWK370_littlefs.bin` again. The throttle, your settings and your presets are not affected. The recovery page is also always there at `http://hawk370.local/recovery`.
 
 Presets survive every update. Only erasing the whole chip removes them (the installer's "Erase device", or *Erase All Flash Before Sketch Upload* in the Arduino IDE), so export them first.
 
@@ -224,6 +226,7 @@ The pin is sampled every millisecond. A press of the reset button is seen within
 | `/api/files/all` | GET | List files on LittleFS |
 | `/api/files/rename` / `/api/files/delete` | POST | Manage stored files |
 | `/ota/firmware` | POST | Flash firmware; with `?target=fs` a LittleFS image |
+| `/recovery` | GET | Built‑in page that uploads `HAWK370_littlefs.bin`; shown by itself when the web pages are missing or incomplete |
 | `/ota/file` | POST | Upload a file to storage |
 | `/api/restart` / `/api/factory-reset` | POST | Restart device / erase Wi‑Fi credentials |
 
