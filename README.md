@@ -247,7 +247,7 @@ The pin is sampled every millisecond. A press of the reset button is seen within
 | `Build_Release.bat` | Collects the release files (web installer + OTA) after *Export Compiled Binary* |
 | `docs/` | Web installer page and its Cloudflare Worker (`docs/worker`) |
 
-Web handlers only post requests; every pin, RMT, radio and NVS change happens in `loop()`.
+Web handlers never touch the STPCLK# pin or the RMT. A throttle change is posted as a request and applied in `loop()`, which also stores the CPU family, the base clock and the reset setting. Presets, the Wi‑Fi choices and uploads are written by the web task itself.
 
 Run the tests on a PC with `sh test/run_tests.sh` (needs g++ or clang++). The modulator test sweeps every speed and base clock and checks that no phase is shorter than the minimum and the delivered speed matches the request. The preset test (needs ArduinoJson, found automatically or via `ARDUINOJSON_SRC`) covers saving, renaming, merging imports, the 100‑slot limit and rolling back failed writes.
 

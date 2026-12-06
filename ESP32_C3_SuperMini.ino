@@ -26,8 +26,12 @@
 //   hawk_net.*        Wi-Fi modes, setup wizard backend, background reconnect
 //   hawk_web.*        REST API, SSE, OTA (firmware + LittleFS image), files
 //
-// Threading: web handlers run on the AsyncTCP task and only post requests.
-// Every pin, RMT, radio-mode and NVS change happens here in loop().
+// Threading: web handlers run on the AsyncTCP task. They never touch the
+// STPCLK# pin or the RMT: a throttle change is posted as a request and applied
+// here in loop(), which also stores the CPU family, the base clock and the
+// reset setting, and runs the setup wizard's Wi-Fi join. Presets, the Wi-Fi
+// choices and uploads are written by the web task itself (hawk_presets.cpp,
+// hawk_net.cpp, hawk_web.cpp).
 //
 // Board: "ESP32C3 Dev Module", USB CDC On Boot: Enabled. The partition table
 // comes from partitions.csv in this folder (same layout as the core default).
