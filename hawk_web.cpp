@@ -109,7 +109,6 @@ static void fillThrottle(JsonObject o, const ThrottleState& s) {
   const CpuFamilyInfo& fam = CPU_FAMILIES[s.family];
   o["family"]           = s.family;
   o["familyName"]       = fam.name;
-  o["verified"]         = fam.benchVerified;
   o["baseMhz"]          = s.baseMhz;
   o["speedPercent"]     = s.requestedPercent;
   o["requestedPercent"] = s.requestedPercent;
@@ -520,7 +519,6 @@ static void setupRoutes() {
       e["id"]       = i;
       e["name"]     = CPU_FAMILIES[i].name;
       e["slug"]     = CPU_FAMILIES[i].slug;
-      e["verified"] = CPU_FAMILIES[i].benchVerified;
       e["wMinUs"]   = CPU_FAMILIES[i].timing.wMinUs;
       e["periodUs"] = CPU_FAMILIES[i].timing.periodUs;
     }

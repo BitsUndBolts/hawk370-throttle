@@ -30,7 +30,6 @@ struct CpuFamilyInfo {
   const char*         name;
   const char*         slug;            // stable id for files and exports (never reorder-dependent)
   hawk::PatternTiming timing;
-  bool                benchVerified;   // false until confirmed on real hardware
 };
 
 extern const CpuFamilyInfo CPU_FAMILIES[FAMILY_COUNT];

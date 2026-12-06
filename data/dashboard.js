@@ -127,7 +127,6 @@ function applyThrottleState(data, moveSlider) {
     renderCpuMenu();
     loadPresets();
   }
-  if (data.verified !== undefined) renderCalibWarning(data.verified);
   updateApplyButton();
   updateReadoutDisplay();
 }
@@ -496,10 +495,6 @@ $('speed-slider').addEventListener('change', () => {   // released
   flushSpeedSend();
 });
 
-function renderCalibWarning(verified) {
-  $('calib-warning').classList.toggle('visible', !verified);
-}
-
 /* ── CUSTOM CPU-FAMILY DROPDOWN ─────────────────────────────────────
    Replaces a native <select> so the open menu can actually be themed
    (browsers won't let CSS touch a native option list's colors/fonts). */
@@ -621,8 +616,6 @@ function commitBaseField() {
 function stageConfig() {
   commitBaseField();
   cancelSpeedSend();                   // a debounced slider value must not go out now
-  const fam = cpuFamilies.find(f => f.id === selectedFamily);
-  if (fam) renderCalibWarning(fam.verified);
   delivered = null;
   localChangeAt = Date.now();
   updateApplyButton();

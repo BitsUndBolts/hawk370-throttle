@@ -164,21 +164,6 @@
     .mhz-step:hover { color: var(--accent); background: var(--accent-dim); }
     .mhz-step:active { color: var(--accent); }
 
-    .calib-warning {
-      display: none;
-      align-items: flex-start;
-      gap: 0.8em;
-      margin-top: 1.2em;
-      padding: 0.9em 1.1em;
-      background: var(--accent-dim);                /* informational, not an error */
-      border: 1px solid rgba(255, 176, 0, 0.22);
-      color: var(--text-2);
-      font-size: 0.9em;
-      line-height: 1.5;
-    }
-    .calib-warning.visible { display: flex; }
-    .calib-warning svg { width: 1.3em; height: 1.3em; flex-shrink: 0; margin-top: 0.1em; color: var(--accent); }
-
     /* ── THROTTLE READOUT + SLIDER ── */
     .readout-panel { position: relative; text-align: center; padding-top: 1.8em; padding-bottom: 0.6em; }
 
@@ -518,13 +503,6 @@
             <button type="button" class="apply-btn" id="config-apply" disabled title="Nothing to apply">Apply</button>
           </div>
         </div>
-      </div>
-      <div class="calib-warning" id="calib-warning">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-          <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-        </svg>
-        <span id="calib-warning-text">Timing follows Intel's own PIIX4 STPCLK# throttle (32 µs shortest phase, 244 µs period) but has not been bench-verified on this CPU family yet.</span>
       </div>
     </div>
 

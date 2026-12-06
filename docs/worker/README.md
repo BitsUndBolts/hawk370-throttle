@@ -31,7 +31,7 @@ The installer builds the worker address from the repo name, like AirMeter: `http
    https://hawk370-throttle-releases.bitsundbolts.workers.dev/v0.6/HAWK370_firmware.bin
    ```
 
-The worker only answers the installer pages listed in `ALLOWED_ORIGINS` in `worker.js` (`https://bitsundbolts.github.io` and `https://hawk370.bitsundbolts.com`); a direct download in the browser's address bar still works. Release files are cached at Cloudflare's edge for a day. Publish a new tag rather than replacing files in an existing release.
+The worker only answers the installer pages listed in `ALLOWED_ORIGINS` in `worker.js` (`https://bitsundbolts.github.io` and `https://hawk370.bitsundbolts.com`; run `wrangler deploy` again after changing the list); a direct download in the browser's address bar still works. Release files are cached at Cloudflare's edge for a day. Publish a new tag rather than replacing files in an existing release.
 
 ## Publishing a release
 

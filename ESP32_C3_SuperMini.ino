@@ -4,7 +4,7 @@
  */
 
 // =============================================================================
-// HAWK 370 Wireless Throttle Control — ESP32-C3 SuperMini Firmware 0.8
+// HAWK 370 Wireless Throttle Control — ESP32-C3 SuperMini Firmware 1.0
 //
 // Wireless Socket 370 CPU throttle controller (Mendocino / Coppermine /
 // Tualatin / VIA C3) for the HAWK 370 Slotket. Web server, Wi-Fi provisioning,

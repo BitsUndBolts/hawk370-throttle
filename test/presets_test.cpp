@@ -9,12 +9,12 @@
 
 // The real table lives in hawk_throttle.cpp (hardware code); the test only needs names.
 const CpuFamilyInfo CPU_FAMILIES[FAMILY_COUNT] = {
-  { "Mendocino", "mendocino", hawk::DEFAULT_TIMING, false },
-  { "Coppermine", "coppermine", hawk::DEFAULT_TIMING, false },
-  { "Tualatin", "tualatin", hawk::DEFAULT_TIMING, false },
-  { "VIA Samuel", "via-samuel", hawk::DEFAULT_TIMING, false },
-  { "VIA Ezra", "via-ezra", hawk::DEFAULT_TIMING, false },
-  { "VIA Nehemiah", "via-nehemiah", hawk::DEFAULT_TIMING, false },
+  { "Mendocino", "mendocino", hawk::DEFAULT_TIMING },
+  { "Coppermine", "coppermine", hawk::DEFAULT_TIMING },
+  { "Tualatin", "tualatin", hawk::DEFAULT_TIMING },
+  { "VIA Samuel", "via-samuel", hawk::DEFAULT_TIMING },
+  { "VIA Ezra", "via-ezra", hawk::DEFAULT_TIMING },
+  { "VIA Nehemiah", "via-nehemiah", hawk::DEFAULT_TIMING },
 };
 
 SerialShim Serial; NvsStore nvsStore;
