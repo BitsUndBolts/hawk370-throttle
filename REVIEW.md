@@ -8,7 +8,7 @@ This file belongs to the review branch. Delete it when you merge.
 
 The throttle core is in good shape. The pattern maths, the edge-synchronised switching, the RMT hand-over, the RESET# sense and the preset store are careful and I found no bug in them. What I found sits around that core: what happens when something is interrupted (an update, the setup wizard, a restart), and a few bugs in the web pages. All of it is fixed in this branch, one topic per commit.
 
-**The ESP32 build was not compiled here and nothing ran on hardware.** My workspace could not install the ESP32 toolchain. Please compile in the Arduino IDE and run the short hardware checklist below before you tag `v1.0`. What I could check is listed under "How this was checked".
+**The ESP32 build was not compiled here and nothing ran on hardware.** My workspace could not install the ESP32 toolchain. Please compile in the Arduino IDE and run the short hardware checklist below before you tag `v1.1` (1.0 was released from `main` without these fixes). What I could check is listed under "How this was checked".
 
 ## Fixed in this branch
 

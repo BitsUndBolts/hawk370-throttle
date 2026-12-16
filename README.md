@@ -10,7 +10,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Platform](https://img.shields.io/badge/platform-ESP32--C3-blue)](#hardware)
-[![Firmware](https://img.shields.io/badge/firmware-1.0-brightgreen)](https://github.com/BitsUndBolts/hawk370-throttle/releases)
+[![Firmware](https://img.shields.io/badge/firmware-1.1-brightgreen)](https://github.com/BitsUndBolts/hawk370-throttle/releases)
 [![YouTube](https://img.shields.io/badge/YouTube-Bits_und_Bolts-red?logo=youtube&logoColor=white)](https://www.youtube.com/@bitsundbolts)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-support-FFDD00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/bitsundbolts)
 [![Patreon](https://img.shields.io/badge/Patreon-support-F96854?logo=patreon&logoColor=white)](https://www.patreon.com/BitsUndBolts)

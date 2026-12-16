@@ -13,7 +13,7 @@
 #include "driver/gpio.h"
 #include "hal/adc_types.h"
 
-#define HAWK_FIRMWARE_VERSION "1.0"
+#define HAWK_FIRMWARE_VERSION "1.1"
 
 // ── STPCLK# drive ────────────────────────────────────────────────────────────
 // GPIO7 drives the gate of the onboard 2N7002; its drain pulls STPCLK# to VSS.
