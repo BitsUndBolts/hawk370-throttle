@@ -52,7 +52,7 @@ The ESP32 drives the CPU's `STPCLK#` pin with a hardware‑timed pulse pattern g
 
 The easiest way is the web installer. Take the ESP32‑C3 SuperMini off the HAWK 370, connect it to your computer with a USB data cable and press "Install Firmware":
 
-[![Install Firmware](https://img.shields.io/badge/Install-Firmware-orange?style=for-the-badge&logo=espressif)](https://bitsundbolts.github.io/hawk370-throttle/)
+[![Install Firmware](https://img.shields.io/badge/Install-Firmware-orange?style=for-the-badge&logo=espressif)](https://hawk370.bitsundbolts.com/install.html)
 <br />*Use Google Chrome, Microsoft Edge, Opera or another Chromium browser (Firefox from version 151). Safari does not support Web Serial.*
 
 The installer always offers the published releases from the [Releases page](https://github.com/BitsUndBolts/hawk370-throttle/releases), newest first.
@@ -172,7 +172,7 @@ If your Arduino data folder is not in the default place (`%LOCALAPPDATA%\Arduino
 - **OTA over Wi‑Fi:** on the dashboard's Files page, drop `HAWK370_littlefs.bin` and `HAWK370_firmware.bin` together. The HAWK 370 restarts once when both are done.
 - **USB from the Arduino IDE** (SuperMini taken off the HAWK 370): *Upload* flashes the firmware. The web pages go separately, either with the [arduino-littlefs-upload](https://github.com/earlephilhower/arduino-littlefs-upload) plugin (Ctrl+Shift+P → *Upload LittleFS to Pico/ESP8266/ESP32*) or, once the firmware runs, by dropping `HAWK370_littlefs.bin` on the Files page.
 
-The [web installer](https://bitsundbolts.github.io/hawk370-throttle/) only installs the official releases from the [Releases page](https://github.com/BitsUndBolts/hawk370-throttle/releases), not files you built yourself.
+The [web installer](https://hawk370.bitsundbolts.com/install.html) only installs the official releases from the [Releases page](https://github.com/BitsUndBolts/hawk370-throttle/releases), not files you built yourself.
 
 **Why two files?** The ESP32 keeps the firmware and the web pages in separate areas, so each has its own file; dropping both together updates everything in one go. The `ESP32_C3_SuperMini.ino.merged.bin` from *Export Compiled Binary* is not a shortcut: it has the firmware but no web pages, and it is too big for the Files page, which refuses it.
 
@@ -245,7 +245,7 @@ The pin is sampled every millisecond. A press of the reset button is seen within
 | `hawk_web.*` | REST API, SSE, OTA, file manager |
 | `partitions.csv` | 4 MB flash layout: NVS, two OTA app slots, LittleFS, core dump |
 | `Build_Release.bat` | Collects the release files (web installer + OTA) after *Export Compiled Binary* |
-| `docs/` | Web installer page and its Cloudflare Worker (`docs/worker`) |
+| `docs/` | Forward to [hawk370.bitsundbolts.com](https://hawk370.bitsundbolts.com) (GitHub Pages), README screenshots, the installer's Cloudflare Worker (`docs/worker`) |
 
 Web handlers never touch the STPCLK# pin or the RMT. A throttle change is posted as a request and applied in `loop()`, which also stores the CPU family, the base clock and the reset setting. Presets, the Wi‑Fi choices and uploads are written by the web task itself.
 

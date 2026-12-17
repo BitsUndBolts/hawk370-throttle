@@ -1,20 +1,20 @@
 # Web installer: release worker and publishing
 
-The web installer (`docs/index.html`, served by GitHub Pages) flashes the ESP32-C3 from the browser. It reads the list of releases from the GitHub API and downloads the release files through this Cloudflare Worker. GitHub's download servers send no CORS header, so the browser would refuse to hand the files to the page without the worker.
+The web installer (`install.html` on https://hawk370.bitsundbolts.com, repo `bub_hawk_website`) flashes the ESP32-C3 from the browser. It reads the list of releases from the GitHub API and downloads the release files through this Cloudflare Worker. GitHub's download servers send no CORS header, so the browser would refuse to hand the files to the page without the worker.
 
 ```
-Browser (bitsundbolts.github.io/hawk370-throttle)
+Browser (hawk370.bitsundbolts.com/install.html)
    ├── api.github.com/repos/bitsundbolts/hawk370-throttle/releases   list of versions (CORS ok)
    └── hawk370-throttle-releases.bitsundbolts.workers.dev/<tag>/<file>
           └── github.com/bitsundbolts/hawk370-throttle/releases/download/<tag>/<file>
 ```
 
-The installer builds the worker address from the repo name, like AirMeter: `https://<repo>-releases.<owner>.workers.dev`. That only works while the worker name in `wrangler.toml` is `hawk370-throttle-releases` and the Cloudflare account's workers.dev subdomain is `bitsundbolts`. If either changes, set `PROXY_BASE` in `docs/index.html` to the real address.
+The installer builds the worker address from the repo name, like AirMeter: `https://<repo>-releases.<owner>.workers.dev`. That only works while the worker name in `wrangler.toml` is `hawk370-throttle-releases` and the Cloudflare account's workers.dev subdomain is `bitsundbolts`. If either changes, set `PROXY_BASE` in the installer page (`bub_hawk_website/site/install.html`) to the real address.
 
 ## One-time setup
 
 1. **Make the repository public.** The worker downloads release files anonymously, and the installer reads the release list without a login.
-2. **Enable GitHub Pages:** repository *Settings → Pages → Build and deployment → Deploy from a branch*, branch `main`, folder `/docs`. The installer is then at `https://bitsundbolts.github.io/hawk370-throttle/`. (`docs/.nojekyll` makes Pages serve the files as they are.)
+2. **Enable GitHub Pages:** repository *Settings → Pages → Build and deployment → Deploy from a branch*, branch `main`, folder `/docs`. Since December 2026 `docs/index.html` only forwards to https://hawk370.bitsundbolts.com, so old links keep working. (`docs/.nojekyll` makes Pages serve the files as they are.)
 3. **Deploy the worker** (needs Node.js and a Cloudflare account):
 
    ```sh
