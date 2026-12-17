@@ -40,7 +40,7 @@
 
 ## What is this?
 
-**HAWK 370** is a Slotket adapter that runs Socket 370 CPUs (Intel Mendocino / Coppermine / Tualatin, VIA Samuel / Ezra / Nehemiah) on 440BX motherboards. From **Revision 1.5** on, it has a footprint for an **ESP32‑C3 SuperMini** as an **optional upgrade**, and this repository is the firmware for that module.
+**HAWK 370** is a Slotket adapter that runs Socket 370 CPUs (Intel Mendocino / Coppermine / Tualatin, VIA Samuel / Ezra / Nehemiah) on 440BX motherboards. It has a footprint for an **ESP32‑C3 SuperMini** as an **optional upgrade**, and this repository is the firmware for that module.
 
 The SuperMini is not needed to use the Slotket. Without it, the HAWK 370 works like any other Slotket and the CPU always runs at full speed. Fit one if you want the throttle and the voltage monitoring described below.
 
@@ -121,7 +121,7 @@ Presets survive every update. Only erasing the whole chip removes them (the inst
 
 ## Hardware
 
-Runs on an **ESP32‑C3 SuperMini** fitted to the optional footprint on **HAWK 370 Revision 1.5 or later**. Earlier revisions do not have this footprint.
+Runs on an **ESP32‑C3 SuperMini** fitted to the optional footprint on the back of the **HAWK 370**.
 
 | Signal | Pin | Notes |
 |---|---|---|
